@@ -1,0 +1,56 @@
+clc
+clear all
+a = [1,2,2; 2,4,1]
+b = [10; 15]
+n = 3
+c = [5,2,3]
+
+s = eye(size(a,1))
+A = [a s b]
+
+cost = zeros(1,size(A,2))
+cost(1:n) = c
+bv = n+1:1:size(A,2)-1
+ZjCj = cost(bv)*A-cost
+B = [A; ZjCj]
+Simptable = array2table(B)
+Simptable.Properties.VariableNames(1:size(B,2)) = {'x1','x2','x3','s1','s2','sol'}
+
+Run = true
+while Run
+    ZC = ZjCj(1:end-1)
+    if any(ZC < 0)
+        fprintf('the current sol is not optimal')
+        [minval pvt_col] = min(ZC)
+        if all(A(:,pvt_col)<=0)
+            error('the given lpp is unbounded')
+        else
+            sol = A(:,end)
+            col = A(:,pvt_col)
+            for i=1:size(A,1)
+                if col(i)>0
+                    ratio(i) = sol(i)/col(i)
+                else 
+                    ratio(i) = inf
+                end
+            end
+            [minratio pvt_row] = min(ratio)
+        end
+        pvt_key = A(pvt_row,pvt_col)
+        bv(pvt_row) = pvt_col
+        A(pvt_row,:) = A(pvt_row,:)/pvt_key
+        for i = 1:size(A,1)
+            if(i ~= pvt_row)
+                A(i,:) = A(i,:)-A(i,pvt_col)*A(pvt_row,:)
+            end
+        end
+        ZjCj = ZjCj - ZjCj(pvt_col)*A(pvt_row,:)
+        B = [A;ZjCj]
+        Simptable = array2table(B)
+        Simptable.Properties.VariableNames(1:size(B,2)) = {'x1','x2','x3','s1','s2','sol'}
+    else
+        Run = false;
+        fprintf('The current solution is optimal.\n');
+    end
+end
+%given final table tell values of all x's
