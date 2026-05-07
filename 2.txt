@@ -1,0 +1,92 @@
+clc
+clear all
+
+c = [1,1];        
+a = [[2,5];[1,1]]; 
+b = [6; 2];
+n = length(c);
+M = 1000;
+
+n_slack = 1;     % Number of <= constraints
+n_surplus = 1;   % Number of >= constraints
+n_art = 1;       % Number of Artificial variables needed
+
+s = [[1,0,0];  
+     [0,-1,1]]; 
+A = [a s b];
+
+cost = zeros(1, size(A, 2));
+cost(1:n) = c;
+
+art_start_idx = n + n_slack + n_surplus + 1;
+art_end_idx = size(A, 2) - 1;
+cost(art_start_idx:art_end_idx) = -M;
+
+m = size(A,1);
+bv = zeros(1, m);
+
+% Selecting bv from provided s matrix
+for i = 1:m
+    for j = 1:(size(A, 2) - 1) 
+        column = A(:, j);
+        if column(i) == 1 && sum(abs(column)) == 1
+            bv(i) = j; 
+            break; 
+        end
+    end
+end
+
+ZjCj = cost(bv)*A - cost;
+B = [A; ZjCj];
+
+for i = 1:m
+    if cost(bv(i)) == -M
+        ZjCj = ZjCj + M * A(i,:);
+    end
+end
+
+B = [A; ZjCj];
+Varnames = {'x1','x2','s1','s2','a1','sol'};
+Simptable = array2table(B, 'VariableNames', Varnames)
+
+Run = true;
+while Run
+    ZC = ZjCj(1:end-1)
+    if any(ZC < 0)
+        fprintf('the current sol is not optimal')
+        [minval pvt_col] = min(ZC);
+        if all(A(:,pvt_col)<=0)
+            error('the given lpp is unbounded')
+        else
+            sol = A(:,end);
+            col = A(:,pvt_col);
+            ratio = inf(1, size(A,1));
+            for i=1:size(A,1)
+                if col(i)>0
+                    ratio(i) = sol(i)/col(i);
+                else 
+                    ratio(i) = inf;
+                end
+            end
+            [minratio pvt_row] = min(ratio);
+        end
+        pvt_key = A(pvt_row,pvt_col);
+        bv(pvt_row) = pvt_col;
+        A(pvt_row,:) = A(pvt_row,:)/pvt_key;
+        for i = 1:size(A,1)
+            if(i ~= pvt_row)
+                A(i,:) = A(i,:)-A(i,pvt_col)*A(pvt_row,:);
+            end
+        end
+        ZjCj = ZjCj - ZjCj(pvt_col)*A(pvt_row,:);
+        B = [A;ZjCj];
+    else
+        Run = false;
+        fprintf('The current solution is optimal.\n');
+    end
+end
+B = [A;ZjCj];
+if any(bv >= art_start_idx & bv <= art_end_idx)
+    error('Infeasible solution (artificial variable still in basis)');
+end
+Simptable = array2table(B, 'VariableNames', Varnames)

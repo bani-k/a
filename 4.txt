@@ -1,0 +1,28 @@
+clc
+clear all
+syms x1 x2
+f1 = x1-x2+2*(x1)^2+2*x1*x2+x2^2
+fx = inline(f1)
+fobj = @(x) fx(x(1),x(2))
+
+grad = gradient(f1)
+gx = inline(grad)
+gobj = @(x) gx(x(1),x(2))
+
+h1 = hessian(f1)
+hx = inline(h1);
+x0 = [0 0]
+maxiter = 100
+tol = 10^(-3)
+
+iter = 0
+while norm(gobj(x0)) > tol && (iter < maxiter)
+    s =- gobj(x0)
+    h = hx(x0)
+    lambda = (s'*s)/(s'*h*s)
+    xnew = x0 + lambda*s'
+    x0 = xnew; 
+    iter = iter + 1; 
+end
+fprintf('the optimal sol is (%f,%f)\n',x0(1),x0(2))
+fprintf('the optimal value is %f',fobj(x0))
